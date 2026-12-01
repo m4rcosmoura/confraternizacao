@@ -119,7 +119,7 @@
 
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-<script src="presenca.js?v=32"></script>
+<script src="presenca.js?v=33"></script>
 <script>
 (function () {
   "use strict";
@@ -213,8 +213,8 @@
     const quando = dataLonga(cfg.evento_data);
     if (quando) $("#pc-quando").textContent = `${quando.charAt(0).toUpperCase() + quando.slice(1)}, das 10h às 17h${cfg.evento_local ? " · " + cfg.evento_local : ""}. Leva menos de 1 minuto.`;
     if (cfg.presenca_prazo) { $("#pc-prazo").textContent = `Responda ${cfg.presenca_prazo}`; $("#pc-prazo").hidden = false; }
-    const m = P.minha();
-    if (m && m.id) telaFeito(m); else telaForm(null);
+    const m = await P.recuperar();
+    if (m) telaFeito(m); else telaForm(null);
   }
   iniciar();
 })();

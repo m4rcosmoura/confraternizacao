@@ -38,9 +38,46 @@ window.presenca = (function () {
   }
 
   // A resposta deste aparelho (para poder alterar depois).
+  // Guardada em 3 lugares do navegador (localStorage, cookie e IndexedDB):
+  // se um deles for apagado, os outros a recuperam.
   const MINHA = TESTE ? "confra_presenca_voto_teste" : "confra_presenca_voto";
-  const minha = () => store.get(MINHA, null);
-  const guardarMinha = (m) => store.set(MINHA, m);
+  function lerCookie() {
+    try { const m = document.cookie.match(new RegExp("(?:^|;\\s*)" + MINHA + "=([^;]+)")); return m ? JSON.parse(decodeURIComponent(m[1])) : null; } catch (e) { return null; }
+  }
+  function gravarCookie(v) {
+    try { document.cookie = `${MINHA}=${encodeURIComponent(JSON.stringify(v))}; max-age=31536000; path=/; SameSite=Lax${location.protocol === "https:" ? "; Secure" : ""}`; } catch (e) { /* ignora */ }
+  }
+  function idb(modo, valor) {
+    return new Promise((res) => {
+      const fim = setTimeout(() => res(null), 1500);
+      const ok = (v) => { clearTimeout(fim); res(v); };
+      try {
+        const req = indexedDB.open("confra", 1);
+        req.onupgradeneeded = () => req.result.createObjectStore("kv");
+        req.onerror = () => ok(null);
+        req.onsuccess = () => {
+          try {
+            const tx = req.result.transaction("kv", modo === "ler" ? "readonly" : "readwrite");
+            const r = modo === "ler" ? tx.objectStore("kv").get(MINHA) : tx.objectStore("kv").put(valor, MINHA);
+            r.onsuccess = () => ok(modo === "ler" ? r.result || null : valor);
+            r.onerror = () => ok(null);
+          } catch (e) { ok(null); }
+        };
+      } catch (e) { ok(null); }
+    });
+  }
+  let minhaMem = null;
+  const minha = () => store.get(MINHA, null) || lerCookie() || minhaMem;
+  function guardarMinha(m) {
+    minhaMem = m; store.set(MINHA, m); gravarCookie(m); idb("gravar", m);
+    try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) { /* ignora */ }
+  }
+  // Ao abrir a página: procura a resposta em qualquer um dos 3 lugares e regrava nos outros.
+  async function recuperar() {
+    const m = minha() || (await idb("ler"));
+    if (m && m.id) guardarMinha(m);
+    return m && m.id ? m : null;
+  }
 
   // ------------------------------------------------ modo de teste (só no navegador)
   const KEY_TESTE = "confra_presenca_teste_v5";
@@ -124,7 +161,7 @@ window.presenca = (function () {
   const b = TESTE ? teste : real;
 
   return {
-    TESTE, RESPOSTAS, BEBIDAS, OPCOES_BEBIDA, minha,
+    TESTE, RESPOSTAS, BEBIDAS, OPCOES_BEBIDA, minha, recuperar,
     config: () => b.config(),
     // Envia a resposta deste aparelho (nova ou alteração). dados: { resposta, bebida }
     async votar(dados) {
@@ -136,7 +173,11 @@ window.presenca = (function () {
     },
     login: (s) => b.login(s), respostas: (s) => b.respostas(s), resumo: () => b.resumo(),
     zerar: (s) => b.zerar(s), salvarConfig: (s, k, v) => b.salvarConfig(s, k, v),
-    resetarTeste() { store.del(KEY_TESTE); store.del("confra_presenca_voto_teste"); },
+    resetarTeste() {
+      store.del(KEY_TESTE); store.del("confra_presenca_voto_teste"); minhaMem = null;
+      try { document.cookie = "confra_presenca_voto_teste=; max-age=0; path=/"; } catch (e) { /* ignora */ }
+      try { const r = indexedDB.open("confra", 1); r.onupgradeneeded = () => r.result.createObjectStore("kv"); r.onsuccess = () => { try { r.result.transaction("kv", "readwrite").objectStore("kv").delete("confra_presenca_voto_teste"); } catch (e) { /* ignora */ } }; } catch (e) { /* ignora */ }
+    },
     carregarScript,
   };
 })();
