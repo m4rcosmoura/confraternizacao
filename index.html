@@ -474,7 +474,9 @@
     return h("span", { class: "foto tom-" + (n % 4), "aria-hidden": "true" }, p.foto_url ? h("img", { src: p.foto_url, alt: "", loading: "lazy" }) : iniciais(p.nome));
   }
   function subtitulo(cat, p) {
-    return cat === "fantasia" ? [p.nome, p.setor].filter(Boolean).join(" · ") : [p.nome, p.tipo].filter(Boolean).join(" · ");
+    if (cat === "fantasia") return [p.nome, p.setor].filter(Boolean).join(" · ");
+    // sem título da apresentação, o nome já é o título: mostra setor e modalidade embaixo
+    return (p.titulo ? [p.nome, p.tipo] : [p.setor, p.tipo]).filter(Boolean).join(" · ");
   }
   // auto = atualização automática: não busca de novo as notas deste celular (elas só mudam quando ele vota)
   // e, se a internet falhar um instante, mantém a lista que já está na tela.

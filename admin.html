@@ -347,8 +347,8 @@
           armar(rm, async () => { await api.adminParticipanteExcluir(adm.senha, p.id); toast("Inscrição removida."); carregarInscritos(); carregarResultados(); });
           return h("div", { class: "inscrito" }, fotoEl(p),
             h("div", null,
-              h("strong", { text: p.titulo || "(sem título)" }),
-              h("span", { text: [p.nome, p.setor, p.tipo].filter(Boolean).join(" · ") }),
+              h("strong", { text: p.titulo || p.nome }),
+              h("span", { text: [p.titulo ? p.nome : null, p.setor, p.tipo].filter(Boolean).join(" · ") }),
               p.descricao ? h("span", { text: "Precisa: " + p.descricao }) : null),
             rm);
         }));
