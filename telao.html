@@ -328,6 +328,13 @@ body.sem-cursor, body.sem-cursor * { cursor: none !important; }
 .esp-msg { margin: 18px 0 0; font-family: var(--serif); font-weight: 600; font-size: 68px; line-height: 1.1; }
 .esp-sub { margin: 12px 0 0; font-size: 28px; font-weight: 500; color: var(--muted); }
 .esp-sub b { color: var(--gold); }
+/* votação aberta: QR code ao lado do título, texto alinhado à esquerda */
+.esp-topo { display: flex; align-items: center; gap: 48px; }
+.esp-qr { width: 224px; height: 224px; padding: 14px; border-radius: 20px; }
+.espera.com-qr .esp-txt { text-align: left; }
+.espera.com-qr .esp-msg { margin-top: 0; }
+.espera.com-qr .desfile { margin-top: 30px; }
+.espera.com-qr .esp-conta { margin-top: 16px; }
 .desfile {
   position: relative; width: 100%; height: 440px; margin-top: 44px; overflow: hidden;
   -webkit-mask-image: linear-gradient(90deg, transparent, #000 9%, #000 91%, transparent);
@@ -568,8 +575,13 @@ body.mexendo .controles { opacity: 1; pointer-events: auto; }
     </main>
 
     <div class="espera" id="espera" hidden>
-      <p class="esp-msg" id="esp-msg"></p>
-      <p class="esp-sub" id="esp-sub"></p>
+      <div class="esp-topo">
+        <div class="ch-qr esp-qr" id="esp-qr" hidden></div>
+        <div class="esp-txt">
+          <p class="esp-msg" id="esp-msg"></p>
+          <p class="esp-sub" id="esp-sub"></p>
+        </div>
+      </div>
       <div class="desfile"><div class="desfile-trilho" id="desfile"></div></div>
       <p class="esp-conta" id="esp-conta"></p>
     </div>
@@ -1108,6 +1120,7 @@ body.mexendo .controles { opacity: 1; pointer-events: auto; }
       est.qrOk = true;
       $("#ch-qr").hidden = !aberta();
       if (dz.atual) colocarQR($("#d-qr"));
+      qrEspera();
     } catch (e) { /* sem internet para a biblioteca: o cartão fica só com o texto */ }
     est.qrCarregando = false;
   }
@@ -1129,10 +1142,20 @@ body.mexendo .controles { opacity: 1; pointer-events: auto; }
     $("#esp-msg").textContent = !n ? "Aguardando os concorrentes" : aberta() ? "A votação está aberta!" : "A votação abre em breve";
     const sub = $("#esp-sub");
     if (!n) sub.replaceChildren("As inscrições aparecem aqui assim que chegarem");
-    else if (aberta()) sub.replaceChildren("Escaneie o ", h("b", { text: "QR code da sua mesa" }), " e dê de 1 a 5 estrelas");
+    else if (aberta()) sub.replaceChildren("Aponte a câmera para ", h("b", { text: "este QR code" }), " ou o da sua mesa", h("br"), "e dê de 1 a 5 estrelas");
     else sub.replaceChildren("Conheça quem está na disputa");
     $("#esp-conta").textContent = n ? plural(n, "concorrente na disputa", "concorrentes na disputa") : "";
+    est.espN = n;
+    qrEspera();
     montarDesfile(lista);
+  }
+  // Votação aberta e com concorrentes: o QR code aparece grande ao lado do título.
+  function qrEspera() {
+    const on = !!est.espN && aberta(), el = $("#esp-qr");
+    if (on && est.qrOk && !el.firstChild) el.replaceChildren(est.qrSvg.cloneNode(true));
+    el.hidden = !(on && est.qrOk);
+    $("#espera").classList.toggle("com-qr", !el.hidden);
+    if (on && !est.qrOk) montarQR();
   }
   function montarDesfile(lista) {
     const chave = lista.map((p) => p.id + "|" + (p.foto || "") + "|" + p.nome + "|" + (p.titulo || "")).join("~");
@@ -1439,7 +1462,8 @@ body.mexendo .controles { opacity: 1; pointer-events: auto; }
       emArena: null, posterId: null, liderId: null, prev: new Map(), lista: [], desfileChave: "",
       participantes: new Map(), precisaParticipantes: true, qrOk: false, qrSvg: null, ultimaVirada: Date.now(),
     });
-    $("#ch-qr").replaceChildren(); $("#d-qr").replaceChildren();
+    $("#ch-qr").replaceChildren(); $("#d-qr").replaceChildren(); $("#esp-qr").replaceChildren(); $("#esp-qr").hidden = true;
+    $("#espera").classList.remove("com-qr"); est.espN = 0;
     $("#total")._v = null; $("#total").textContent = "0";
     if (tk.anim) { tk.anim.onfinish = null; tk.anim.cancel(); tk.anim = null; }
     tk.chave = ""; tk.pendente = null; $("#tk-texto").replaceChildren();
